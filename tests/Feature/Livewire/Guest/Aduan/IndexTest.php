@@ -12,6 +12,8 @@ use Lunaweb\RecaptchaV3\Facades\RecaptchaV3;
 uses(RefreshTestDatabaseSafely::class);
 
 beforeEach(function () {
+    config()->set('samvada.index_key', 'kunci-index-test-samvada');
+
     $this->app->register(FrasastiServiceProvider::class);
 
     RecaptchaV3::shouldReceive('verify')

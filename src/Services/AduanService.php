@@ -4,10 +4,15 @@ namespace Bale\Frasasti\Services;
 
 use Bale\Core\Support\Sanitize;
 use Bale\Frasasti\Models\Aduan;
+use Bale\Samvada\Services\ConversationService;
 use Illuminate\Support\Str;
 
 class AduanService
 {
+    public function __construct(
+        private readonly ConversationService $conversations,
+    ) {}
+
     /**
      * Simpan aduan baru. Setiap pengiriman diberi kode referensi UUID unik.
      * Nama lengkap, NIP, dan nomor WhatsApp dienkripsi otomatis via cast `encrypted` pada model.
@@ -16,7 +21,7 @@ class AduanService
     {
         $sanitized = $this->sanitize($data);
 
-        return Aduan::create([
+        $aduan = Aduan::create([
             'ref_code' => $this->generateUniqueRefCode(),
             'nama_lengkap' => $sanitized['nama_lengkap'],
             'nip' => $sanitized['nip'],
@@ -26,6 +31,15 @@ class AduanService
             'status' => 'pending',
             'ip_address' => request()->ip(),
         ]);
+
+        $this->conversations->seed(
+            'frasasti_aduan',
+            $aduan->getKey(),
+            $aduan->wa_number,
+            'Aduan '.$aduan->ref_code.' diterima.',
+        );
+
+        return $aduan;
     }
 
     /**

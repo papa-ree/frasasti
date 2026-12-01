@@ -19,6 +19,7 @@
         "php": "^8.3",
         "bale/api": "*",
         "bale/core": "*",
+        "bale/samvada": "*",
         "illuminate/contracts": "^11.0||^12.0||^13.0",
         "paparee/rakaca": "*"
     },

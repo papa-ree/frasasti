@@ -1,6 +1,7 @@
 <?php
 
 use Bale\Frasasti\Livewire\Pages\Guest\Aduan\Index as AduanIndex;
+use Bale\Frasasti\Livewire\Pages\Guest\Aduan\Tracking as AduanTracking;
 use Bale\Frasasti\Livewire\Pages\Landlord\AduanMasuk\Form as AduanMasukForm;
 use Bale\Frasasti\Livewire\Pages\Landlord\AduanMasuk\Index as AduanMasukIndex;
 use Illuminate\Support\Facades\Route;
@@ -11,6 +12,10 @@ Route::middleware(['web'])->group(function () {
     Route::get('bantuan', AduanIndex::class)
         ->middleware('throttle:30,1')
         ->name('frasasti.aduan.index');
+
+    Route::get('frasasti/aduan/{ref_code}', AduanTracking::class)
+        ->middleware('throttle:30,1')
+        ->name('frasasti.aduan.tracking');
 
     // Landlord: pengelolaan aduan masuk
     Route::middleware(['auth'])->prefix('frasasti')->group(function () {

@@ -23,6 +23,12 @@ return [
                     'permission' => FrasastiPermissions::READ_ADUAN,
                     'table' => 'frasasti_aduans',
                 ],
+                [
+                    'label' => 'Inbox',
+                    'url' => 'samvada/inbox',
+                    'icon' => 'message-square',
+                    'permission' => 'samvada.read',
+                ],
             ],
         ],
     ],

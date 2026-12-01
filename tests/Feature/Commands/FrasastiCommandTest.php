@@ -2,12 +2,15 @@
 
 use Bale\Frasasti\Models\Aduan;
 use Bale\Frasasti\Models\AduanCategory;
-use Tests\Concerns\RefreshTestDatabaseSafely;
+use Bale\Wara\Models\WaraClient;
+use Bale\Wara\Models\WaraRoute;
+use Bale\Wara\Models\WaraSession;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Permission;
+use Tests\Concerns\RefreshTestDatabaseSafely;
 
 uses(RefreshTestDatabaseSafely::class);
 
@@ -71,6 +74,59 @@ describe('frasasti:install', function () {
 
         expect($first)->toBeGreaterThan(0)
             ->and(AduanCategory::query()->count())->toBe($first);
+    });
+
+    it('menyiapkan client dan route Samvada secara idempotent', function () {
+        WaraSession::query()->create([
+            'device_id' => 'dev-frasasti',
+            'is_present' => true,
+            'is_connected' => true,
+            'is_logged_in' => true,
+        ]);
+
+        $this->artisan('frasasti:install')->assertSuccessful();
+        $this->artisan('frasasti:install')->assertSuccessful();
+
+        $client = WaraClient::query()->where('name', 'Frasasti (Package)')->sole();
+        $route = WaraRoute::query()->where('client_id', $client->getKey())->sole();
+
+        expect(WaraClient::query()->where('name', 'Frasasti (Package)')->count())->toBe(1)
+            ->and($route->purpose)->toBe('samvada')
+            ->and($route->device_id)->toBe('dev-frasasti')
+            ->and($route->inbound_webhook_enabled)->toBeTrue()
+            ->and($route->outbound_enabled)->toBeTrue();
+    });
+
+    it('memperbaiki flag route Samvada yang terbalik', function () {
+        WaraSession::query()->create([
+            'device_id' => 'dev-frasasti',
+            'is_present' => true,
+            'is_connected' => true,
+            'is_logged_in' => true,
+        ]);
+
+        $client = new WaraClient;
+        $client->forceFill([
+            'name' => 'Frasasti (Package)',
+            'type' => WaraClient::TYPE_SERVICE,
+            'is_active' => true,
+        ])->save();
+
+        $route = new WaraRoute;
+        $route->forceFill([
+            'client_id' => $client->getKey(),
+            'purpose' => 'samvada',
+            'device_id' => 'dev-frasasti',
+            'outbound_enabled' => false,
+            'inbound_webhook_enabled' => true,
+        ])->save();
+
+        $this->artisan('frasasti:install')->assertSuccessful();
+
+        $route->refresh();
+
+        expect($route->outbound_enabled)->toBeTrue()
+            ->and($route->inbound_webhook_enabled)->toBeTrue();
     });
 });
 

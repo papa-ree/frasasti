@@ -3,6 +3,8 @@
 namespace Bale\Frasasti;
 
 use Bale\Api\Http\Controllers\Api\BaseApiController;
+use Bale\Frasasti\Samvada\AduanContextProvider;
+use Bale\Samvada\Services\ContextRegistry;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Livewire\Component as LivewireComponent;
@@ -44,6 +46,7 @@ class FrasastiServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->registerApiScopes();
+        $this->registerSamvadaContexts();
 
         $this->app->booted(function () {
             $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
@@ -57,6 +60,20 @@ class FrasastiServiceProvider extends ServiceProvider
         $this->loadMigrations();
         $this->offerPublishing();
         $this->registerLivewireComponents();
+    }
+
+    /**
+     * Daftarkan konteks aduan ke panel "Terkait" Samvada bila package-nya ada.
+     */
+    protected function registerSamvadaContexts(): void
+    {
+        $this->app->booted(function () {
+            if (! $this->app->bound(ContextRegistry::class)) {
+                return;
+            }
+
+            $this->app->make(ContextRegistry::class)->register(new AduanContextProvider);
+        });
     }
 
     /**

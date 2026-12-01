@@ -8,6 +8,8 @@ use Tests\Concerns\RefreshTestDatabaseSafely;
 uses(RefreshTestDatabaseSafely::class);
 
 beforeEach(function () {
+    config()->set('samvada.index_key', 'kunci-index-test-samvada');
+
     $this->service = app(AduanService::class);
     $this->category = AduanCategory::factory()->create();
 });
