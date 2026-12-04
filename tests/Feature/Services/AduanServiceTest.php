@@ -3,6 +3,7 @@
 use Bale\Frasasti\Models\Aduan;
 use Bale\Frasasti\Models\AduanCategory;
 use Bale\Frasasti\Services\AduanService;
+use Bale\Samvada\Models\Conversation;
 use Tests\Concerns\RefreshTestDatabaseSafely;
 
 uses(RefreshTestDatabaseSafely::class);
@@ -66,6 +67,25 @@ it('store membuat aduan berstatus pending dengan ref_code berformat UUID', funct
         ->and($aduan->wa_number)->toBe('6281234567890')
         ->and($aduan->aduan_category_id)->toBe($this->category->id)
         ->and($aduan->ip_address)->not->toBeNull();
+});
+
+it('store mengirim pesan inbox berisi nama dan deskripsi keluhan', function () {
+    $aduan = $this->service->store([
+        'nama_lengkap' => 'Budi Santoso',
+        'nip' => '123456781234567890',
+        'wa_number' => '081234567890',
+        'aduan_category_id' => $this->category->id,
+        'deskripsi' => 'Keluhan layanan TIK',
+    ]);
+
+    $conversation = Conversation::query()->sole();
+    $message = $conversation->messages()->sole();
+
+    expect($message->body)
+        ->toContain('Aduan '.$aduan->ref_code.' diterima.')
+        ->toContain('Nama: Budi Santoso')
+        ->toContain('Deskripsi: Keluhan layanan TIK')
+        ->and($conversation->unread_count)->toBe(1);
 });
 
 it('store menyimpan NIP dalam bentuk terenkripsi dan dapat dibaca kembali', function () {

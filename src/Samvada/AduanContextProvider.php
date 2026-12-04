@@ -3,12 +3,13 @@
 namespace Bale\Frasasti\Samvada;
 
 use Bale\Frasasti\Models\Aduan;
+use Bale\Samvada\Contracts\ContextActions;
 use Bale\Samvada\Contracts\ContextProvider;
 use Bale\Samvada\Support\ContactContext;
 use Bale\Samvada\Support\Waktu;
 use Illuminate\Support\Facades\Route;
 
-final class AduanContextProvider implements ContextProvider
+final class AduanContextProvider implements ContextActions, ContextProvider
 {
     public function type(): string
     {
@@ -45,17 +46,63 @@ final class AduanContextProvider implements ContextProvider
         );
     }
 
-    /** @return array<int, array{label: string, url: string}> */
+    /** @return array<int, array{label: string, url?: string, action?: string}> */
     private function actions(Aduan $aduan): array
     {
-        if (! Route::has('frasasti.aduan-masuk.edit') || ! auth()->user()?->can('aduan.update')) {
+        if (! auth()->user()?->can('aduan.update')) {
             return [];
         }
 
-        return [[
-            'label' => __('Buka aduan'),
-            'url' => route('frasasti.aduan-masuk.edit', $aduan),
-        ]];
+        $actions = [];
+
+        if (Route::has('frasasti.aduan-masuk.edit')) {
+            $actions[] = [
+                'label' => __('Buka aduan'),
+                'url' => route('frasasti.aduan-masuk.edit', $aduan),
+            ];
+        }
+
+        // Hanya maju: pending boleh langsung selesai, processed tinggal selesai.
+        if ($aduan->status === 'pending') {
+            $actions[] = ['label' => __('Proses'), 'action' => 'process'];
+            $actions[] = ['label' => __('Selesai'), 'action' => 'done'];
+        } elseif ($aduan->status === 'processed') {
+            $actions[] = ['label' => __('Selesai'), 'action' => 'done'];
+        }
+
+        return $actions;
+    }
+
+    public function perform(string $id, string $action): ?ContactContext
+    {
+        if (! auth()->user()?->can('aduan.update')) {
+            abort(403);
+        }
+
+        $aduan = Aduan::query()->find($id);
+
+        if ($aduan === null) {
+            return null;
+        }
+
+        $status = match (true) {
+            $aduan->status === 'pending' && $action === 'process' => 'processed',
+            $aduan->status === 'pending' && $action === 'done' => 'done',
+            $aduan->status === 'processed' && $action === 'done' => 'done',
+            default => null,
+        };
+
+        if ($status === null) {
+            abort(403, __('Transisi status tidak diizinkan.'));
+        }
+
+        $aduan->update([
+            'status' => $status,
+            'handled_at' => now(),
+            'handled_by' => auth()->user()->uuid,
+        ]);
+
+        return $this->resolve($id);
     }
 
     /** @return iterable<string, string> */

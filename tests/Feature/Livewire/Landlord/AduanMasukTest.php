@@ -5,10 +5,12 @@ use Bale\Frasasti\FrasastiServiceProvider;
 use Bale\Frasasti\Livewire\Pages\Landlord\AduanMasuk\Form as AduanMasukForm;
 use Bale\Frasasti\Livewire\Pages\Landlord\AduanMasuk\Index as AduanMasukIndex;
 use Bale\Frasasti\Models\Aduan;
-use Tests\Concerns\RefreshTestDatabaseSafely;
+use Bale\Frasasti\Samvada\AduanContextProvider;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+use Tests\Concerns\RefreshTestDatabaseSafely;
 
 uses(RefreshTestDatabaseSafely::class);
 
@@ -194,6 +196,61 @@ it('menampilkan pesan error saat update ke status tidak valid', function () {
         ->set('status', 'invalid-status')
         ->call('updateStatus')
         ->assertHasErrors(['status' => 'in']);
+});
+
+it('menampilkan tombol cepat aduan hanya untuk transisi maju', function () {
+    Permission::create(['name' => 'aduan.update']);
+    $this->user->givePermissionTo('aduan.update');
+
+    $provider = new AduanContextProvider;
+
+    $pending = Aduan::factory()->create(['status' => 'pending']);
+    $processed = Aduan::factory()->create(['status' => 'processed']);
+    $done = Aduan::factory()->create(['status' => 'done']);
+
+    expect(collect($provider->resolve($pending->id)->actions)->pluck('action')->filter()->values()->all())
+        ->toBe(['process', 'done'])
+        ->and(collect($provider->resolve($processed->id)->actions)->pluck('action')->filter()->values()->all())
+        ->toBe(['done'])
+        ->and(collect($provider->resolve($done->id)->actions)->pluck('action')->filter()->values()->all())
+        ->toBe([]);
+});
+
+it('aksi cepat memproses aduan pending', function () {
+    Permission::create(['name' => 'aduan.update']);
+    $this->user->givePermissionTo('aduan.update');
+
+    $aduan = Aduan::factory()->create(['status' => 'pending']);
+
+    (new AduanContextProvider)->perform($aduan->id, 'process');
+
+    expect($aduan->fresh()->status)->toBe('processed')
+        ->and($aduan->fresh()->handled_at)->not->toBeNull()
+        ->and($aduan->fresh()->handled_by)->toBe($this->user->uuid);
+});
+
+it('aksi cepat menyelesaikan aduan yang sedang diproses', function () {
+    Permission::create(['name' => 'aduan.update']);
+    $this->user->givePermissionTo('aduan.update');
+
+    $aduan = Aduan::factory()->create(['status' => 'processed']);
+
+    (new AduanContextProvider)->perform($aduan->id, 'done');
+
+    expect($aduan->fresh()->status)->toBe('done');
+});
+
+it('aksi cepat menolak transisi mundur dan pengguna tanpa izin', function () {
+    $done = Aduan::factory()->create(['status' => 'done']);
+
+    expect(fn () => (new AduanContextProvider)->perform($done->id, 'process'))
+        ->toThrow(HttpException::class);
+
+    Permission::create(['name' => 'aduan.update']);
+    $pending = Aduan::factory()->create(['status' => 'pending']);
+
+    expect(fn () => (new AduanContextProvider)->perform($pending->id, 'process'))
+        ->toThrow(HttpException::class);
 });
 
 it('merender halaman Aduan Masuk memakai layout rakaca', function () {

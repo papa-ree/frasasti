@@ -36,7 +36,11 @@ class AduanService
             'frasasti_aduan',
             $aduan->getKey(),
             $aduan->wa_number,
-            'Aduan '.$aduan->ref_code.' diterima.',
+            implode("\n", [
+                'Aduan '.$aduan->ref_code.' diterima.',
+                'Nama: '.$aduan->nama_lengkap,
+                'Deskripsi: '.$aduan->deskripsi,
+            ]),
         );
 
         return $aduan;
