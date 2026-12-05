@@ -4,6 +4,7 @@ use Bale\Frasasti\Livewire\Pages\Guest\Aduan\Index as AduanIndex;
 use Bale\Frasasti\Livewire\Pages\Guest\Aduan\Tracking as AduanTracking;
 use Bale\Frasasti\Livewire\Pages\Landlord\AduanMasuk\Form as AduanMasukForm;
 use Bale\Frasasti\Livewire\Pages\Landlord\AduanMasuk\Index as AduanMasukIndex;
+use Bale\Frasasti\Livewire\Pages\Landlord\Notification\Index as NotificationIndex;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['web'])->group(function () {
@@ -26,6 +27,10 @@ Route::middleware(['web'])->group(function () {
 
         Route::group(['middleware' => ['permission:aduan.update']], function () {
             Route::get('aduan-masuk/{aduan}/edit', AduanMasukForm::class)->name('frasasti.aduan-masuk.edit');
+        });
+
+        Route::group(['middleware' => ['permission:frasasti.notification.read']], function () {
+            Route::get('notifications', NotificationIndex::class)->name('frasasti.notification.index');
         });
 
     });

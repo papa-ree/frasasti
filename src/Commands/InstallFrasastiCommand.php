@@ -3,6 +3,7 @@
 namespace Bale\Frasasti\Commands;
 
 use Bale\Frasasti\Database\Seeders\AduanCategorySeeder;
+use Bale\Frasasti\FrasastiPermissions;
 use Bale\Wara\Models\WaraClient;
 use Bale\Wara\Models\WaraRoute;
 use Bale\Wara\Models\WaraSession;
@@ -90,16 +91,28 @@ class InstallFrasastiCommand extends Command
             'outbound_enabled' => true,
             'inbound_webhook_enabled' => true,
         ])->save();
+
+        // Notifikasi outbound butuh route purpose sendiri; route Samvada tidak
+        // boleh dipakai karena resolve device mencari pasangan client+purpose.
+        $notificationRoute = WaraRoute::query()
+            ->where('client_id', $client->getKey())
+            ->where('purpose', (string) config('frasasti.notify.purpose', 'frasasti'))
+            ->first() ?? new WaraRoute;
+
+        $notificationRoute->forceFill([
+            'client_id' => $client->getKey(),
+            'purpose' => (string) config('frasasti.notify.purpose', 'frasasti'),
+            'device_id' => $device->device_id,
+            'outbound_enabled' => true,
+            'inbound_webhook_enabled' => false,
+        ])->save();
     }
 
     protected function seedPermissions(): void
     {
         $this->info('Seeding Frasasti permissions...');
 
-        $permissions = [
-            'aduan.read',
-            'aduan.update',
-        ];
+        $permissions = FrasastiPermissions::ALL;
 
         foreach ($permissions as $permission) {
             Permission::updateOrCreate(['name' => $permission], ['guard_name' => 'web']);

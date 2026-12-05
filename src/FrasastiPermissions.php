@@ -11,8 +11,14 @@ class FrasastiPermissions
 
     const UPDATE_ADUAN = 'aduan.update';
 
+    const READ_NOTIFICATION = 'frasasti.notification.read';
+
+    const UPDATE_NOTIFICATION = 'frasasti.notification.update';
+
     const ALL = [
         self::READ_ADUAN,
         self::UPDATE_ADUAN,
+        self::READ_NOTIFICATION,
+        self::UPDATE_NOTIFICATION,
     ];
 }

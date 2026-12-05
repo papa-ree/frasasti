@@ -58,12 +58,14 @@ describe('frasasti:install', function () {
         $this->artisan('frasasti:install')->assertSuccessful();
     });
 
-    it('menyiapkan permission aduan.read dan aduan.update secara idempotent', function () {
+    it('menyiapkan permission aduan dan notifikasi secara idempotent', function () {
         $this->artisan('frasasti:install')->assertSuccessful();
         $this->artisan('frasasti:install')->assertSuccessful();
 
         expect(Permission::where('name', 'aduan.read')->count())->toBe(1)
-            ->and(Permission::where('name', 'aduan.update')->count())->toBe(1);
+            ->and(Permission::where('name', 'aduan.update')->count())->toBe(1)
+            ->and(Permission::where('name', 'frasasti.notification.read')->count())->toBe(1)
+            ->and(Permission::where('name', 'frasasti.notification.update')->count())->toBe(1);
     });
 
     it('menyiapkan kategori aduan tanpa duplikat pada dijalankan berulang', function () {
@@ -76,7 +78,7 @@ describe('frasasti:install', function () {
             ->and(AduanCategory::query()->count())->toBe($first);
     });
 
-    it('menyiapkan client dan route Samvada secara idempotent', function () {
+    it('menyiapkan client dan route Samvada serta Frasasti secara idempotent', function () {
         WaraSession::query()->create([
             'device_id' => 'dev-frasasti',
             'is_present' => true,
@@ -88,13 +90,22 @@ describe('frasasti:install', function () {
         $this->artisan('frasasti:install')->assertSuccessful();
 
         $client = WaraClient::query()->where('name', 'Frasasti (Package)')->sole();
-        $route = WaraRoute::query()->where('client_id', $client->getKey())->sole();
+        $samvada = WaraRoute::query()
+            ->where('client_id', $client->getKey())
+            ->where('purpose', 'samvada')
+            ->sole();
+        $notification = WaraRoute::query()
+            ->where('client_id', $client->getKey())
+            ->where('purpose', 'frasasti')
+            ->sole();
 
         expect(WaraClient::query()->where('name', 'Frasasti (Package)')->count())->toBe(1)
-            ->and($route->purpose)->toBe('samvada')
-            ->and($route->device_id)->toBe('dev-frasasti')
-            ->and($route->inbound_webhook_enabled)->toBeTrue()
-            ->and($route->outbound_enabled)->toBeTrue();
+            ->and($samvada->device_id)->toBe('dev-frasasti')
+            ->and($samvada->inbound_webhook_enabled)->toBeTrue()
+            ->and($samvada->outbound_enabled)->toBeTrue()
+            ->and($notification->device_id)->toBe('dev-frasasti')
+            ->and($notification->inbound_webhook_enabled)->toBeFalse()
+            ->and($notification->outbound_enabled)->toBeTrue();
     });
 
     it('memperbaiki flag route Samvada yang terbalik', function () {
@@ -190,11 +201,11 @@ describe('frasasti:import-legacy-aduan', function () {
 });
 
 describe('frasasti:publish-migration', function () {
-    it('mempertahankan dua migration frasasti dan tidak menggandakan file', function () {
+    it('mempertahankan migration frasasti dan tidak menggandakan file', function () {
         $this->artisan('frasasti:publish-migration')->assertSuccessful();
 
         $published = glob(database_path('migrations/*_create_frasasti_*.php'));
 
-        expect($published)->toHaveCount(2);
+        expect($published)->toHaveCount(3);
     });
 });

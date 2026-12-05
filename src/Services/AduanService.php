@@ -11,6 +11,7 @@ class AduanService
 {
     public function __construct(
         private readonly ConversationService $conversations,
+        private readonly AduanNotifier $notifier,
     ) {}
 
     /**
@@ -42,6 +43,8 @@ class AduanService
                 'Deskripsi: '.$aduan->deskripsi,
             ]),
         );
+
+        $this->notifier->notify($aduan);
 
         return $aduan;
     }

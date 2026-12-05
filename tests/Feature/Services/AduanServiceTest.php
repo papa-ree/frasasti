@@ -2,8 +2,12 @@
 
 use Bale\Frasasti\Models\Aduan;
 use Bale\Frasasti\Models\AduanCategory;
+use Bale\Frasasti\Models\NotificationDestination;
+use Bale\Frasasti\Notifications\NewAduanNotification;
 use Bale\Frasasti\Services\AduanService;
 use Bale\Samvada\Models\Conversation;
+use Bale\Wara\Models\WaraClient;
+use Illuminate\Support\Facades\Notification;
 use Tests\Concerns\RefreshTestDatabaseSafely;
 
 uses(RefreshTestDatabaseSafely::class);
@@ -227,4 +231,80 @@ it('buildWhatsAppLink memakai nomor default config saat target kosong', function
     ], '');
 
     expect($link)->toStartWith('https://wa.me/'.config('frasasti.whatsapp.support_number').'?text=');
+});
+
+it('mengirim notifikasi aduan baru ke tujuan aktif saat diaktifkan', function () {
+    Notification::fake();
+    config()->set('frasasti.notify.enabled', true);
+
+    WaraClient::query()->create([
+        'type' => WaraClient::TYPE_SERVICE,
+        'name' => (string) config('frasasti.notify.client_name'),
+        'is_active' => true,
+    ]);
+
+    NotificationDestination::query()->create([
+        'type' => NotificationDestination::TYPE_PHONE,
+        'value' => '081234567890',
+        'is_active' => true,
+    ]);
+
+    $aduan = $this->service->store([
+        'nama_lengkap' => 'Budi Santoso',
+        'nip' => '123456781234567890',
+        'wa_number' => '081234567890',
+        'aduan_category_id' => $this->category->id,
+        'deskripsi' => 'Keluhan layanan TIK',
+    ]);
+
+    Notification::assertSentOnDemand(
+        NewAduanNotification::class,
+        function (NewAduanNotification $notification, array $channels, $notifiable) use ($aduan) {
+            $message = $notification->toWara($notifiable);
+
+            return $notifiable->routes['wara'] === '6281234567890'
+                && $notification->aduan->is($aduan)
+                && str_contains($message, (string) $aduan->ref_code)
+                && str_contains($message, 'Budi Santoso')
+                && str_contains($message, '123456781234567890')
+                && str_contains($message, $this->category->name)
+                && str_contains($message, 'Keluhan layanan TIK');
+        },
+    );
+});
+
+it('tidak mengirim notifikasi saat dinonaktifkan atau tidak ada tujuan aktif', function () {
+    Notification::fake();
+
+    WaraClient::query()->create([
+        'type' => WaraClient::TYPE_SERVICE,
+        'name' => (string) config('frasasti.notify.client_name'),
+        'is_active' => true,
+    ]);
+
+    NotificationDestination::query()->create([
+        'type' => NotificationDestination::TYPE_PHONE,
+        'value' => '081234567890',
+        'is_active' => false,
+    ]);
+
+    $this->service->store([
+        'nama_lengkap' => 'Budi Santoso',
+        'nip' => '123456781234567890',
+        'wa_number' => '081234567890',
+        'aduan_category_id' => $this->category->id,
+        'deskripsi' => 'Keluhan layanan TIK',
+    ]);
+
+    config()->set('frasasti.notify.enabled', true);
+
+    $this->service->store([
+        'nama_lengkap' => 'Budi Santoso',
+        'nip' => '123456781234567890',
+        'wa_number' => '081234567890',
+        'aduan_category_id' => $this->category->id,
+        'deskripsi' => 'Keluhan layanan TIK',
+    ]);
+
+    Notification::assertNothingSent();
 });

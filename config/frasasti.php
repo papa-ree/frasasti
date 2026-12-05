@@ -18,4 +18,10 @@ return [
         'per_page' => (int) env('FRASASTI_API_PER_PAGE', 50),
         'max_per_page' => (int) env('FRASASTI_API_MAX_PER_PAGE', 100),
     ],
+
+    'notify' => [
+        'enabled' => (bool) env('FRASASTI_WA_NOTIFY', false),
+        'purpose' => env('FRASASTI_WA_PURPOSE', 'frasasti'),
+        'client_name' => env('FRASASTI_WA_CLIENT_NAME', 'Frasasti (Package)'),
+    ],
 ];

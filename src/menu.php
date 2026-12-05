@@ -29,6 +29,13 @@ return [
                     'icon' => 'message-square',
                     'permission' => 'samvada.read',
                 ],
+                [
+                    'label' => 'Notifikasi WA',
+                    'url' => 'frasasti/notifications',
+                    'icon' => 'bell',
+                    'permission' => FrasastiPermissions::READ_NOTIFICATION,
+                    'table' => 'frasasti_notification_destinations',
+                ],
             ],
         ],
     ],
