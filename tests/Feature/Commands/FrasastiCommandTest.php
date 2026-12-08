@@ -206,6 +206,6 @@ describe('frasasti:publish-migration', function () {
 
         $published = glob(database_path('migrations/*_create_frasasti_*.php'));
 
-        expect($published)->toHaveCount(3);
+        expect($published)->toHaveCount(4);
     });
 });

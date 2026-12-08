@@ -9,6 +9,9 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use LogicException;
 use Spatie\Activitylog\Support\LogOptions;
 
@@ -46,6 +49,21 @@ class Aduan extends Model
         'wa_number',
         'aduan_category_id',
         'deskripsi',
+    ];
+
+    /**
+     * Urutan status dari paling awal ke paling akhir. Dipakai untuk menentukan
+     * apakah sebuah transisi membuka kembali aduan (mundur) atau memajukan.
+     */
+    public const STATUSES = ['pending', 'processed', 'done'];
+
+    /**
+     * Transisi status yang diizinkan. Mundur selalu butuh alasan.
+     */
+    public const TRANSITIONS = [
+        'pending' => ['processed', 'done'],
+        'processed' => ['done', 'pending'],
+        'done' => ['processed', 'pending'],
     ];
 
     protected static function newFactory(): AduanFactory
@@ -118,6 +136,72 @@ class Aduan extends Model
     public function handledBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'handled_by', 'uuid');
+    }
+
+    public function statusHistories(): HasMany
+    {
+        return $this->hasMany(AduanStatusHistory::class, 'aduan_id')
+            ->orderBy('created_at')
+            ->orderBy('id');
+    }
+
+    /** @return array<int, string> */
+    public function allowedTransitions(): array
+    {
+        return self::TRANSITIONS[$this->status] ?? [];
+    }
+
+    public function canTransitionTo(string $status): bool
+    {
+        return in_array($status, $this->allowedTransitions(), true);
+    }
+
+    /**
+     * Benar bila transisi ke status ini membuka kembali aduan yang sudah maju.
+     */
+    public function requiresNote(string $status): bool
+    {
+        return array_search($status, self::STATUSES, true) < array_search($this->status, self::STATUSES, true);
+    }
+
+    /**
+     * Satu-satunya jalan mengubah status aduan. Riwayat ditulis di transaksi
+     * yang sama supaya status dan jejak siapa yang mengubahnya tidak pernah
+     * berpisah.
+     */
+    public function transitionTo(string $status, ?string $note = null, ?User $actor = null): void
+    {
+        if (! $this->canTransitionTo($status)) {
+            throw new LogicException(sprintf(
+                'Transisi status [%s] ke [%s] tidak diizinkan.',
+                $this->status,
+                $status
+            ));
+        }
+
+        if ($this->requiresNote($status) && blank($note)) {
+            throw new LogicException('Alasan wajib diisi saat membuka kembali aduan.');
+        }
+
+        $actor ??= Auth::user();
+
+        DB::transaction(function () use ($status, $note, $actor): void {
+            $fromStatus = $this->status;
+
+            $this->update([
+                'status' => $status,
+                'handled_at' => $status === 'pending' ? null : now(),
+                'handled_by' => $status === 'pending' ? null : $actor?->uuid,
+            ]);
+
+            $this->statusHistories()->create([
+                'from_status' => $fromStatus,
+                'to_status' => $status,
+                'note' => $note,
+                'actor_uuid' => $actor?->uuid,
+                'actor_name' => $actor?->name,
+            ]);
+        });
     }
 
     public function getStatusColorAttribute(): string

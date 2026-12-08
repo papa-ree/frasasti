@@ -198,6 +198,84 @@ it('menampilkan pesan error saat update ke status tidak valid', function () {
         ->assertHasErrors(['status' => 'in']);
 });
 
+it('mencatat riwayat status beserta nama petugas', function () {
+    Permission::create(['name' => 'aduan.update']);
+    $this->user->givePermissionTo('aduan.update');
+
+    $aduan = Aduan::factory()->create(['status' => 'pending']);
+
+    Livewire::test(AduanMasukForm::class, ['aduan' => $aduan])
+        ->set('status', 'processed')
+        ->call('updateStatus')
+        ->assertHasNoErrors();
+
+    $history = $aduan->fresh()->statusHistories()->first();
+
+    expect($history)->not->toBeNull()
+        ->and($history->from_status)->toBe('pending')
+        ->and($history->to_status)->toBe('processed')
+        ->and($history->actor_uuid)->toBe($this->user->uuid)
+        ->and($history->actor_name)->toBe($this->user->name);
+});
+
+it('mewajibkan alasan saat membuka kembali aduan', function () {
+    Permission::create(['name' => 'aduan.update']);
+    $this->user->givePermissionTo('aduan.update');
+
+    $aduan = Aduan::factory()->create([
+        'status' => 'done',
+        'handled_at' => now(),
+        'handled_by' => $this->user->uuid,
+    ]);
+
+    Livewire::test(AduanMasukForm::class, ['aduan' => $aduan])
+        ->set('status', 'pending')
+        ->call('updateStatus')
+        ->assertHasErrors(['note' => 'required']);
+
+    expect($aduan->fresh()->status)->toBe('done');
+});
+
+it('membuka kembali aduan dan mereset penanganan', function () {
+    Permission::create(['name' => 'aduan.update']);
+    $this->user->givePermissionTo('aduan.update');
+
+    $aduan = Aduan::factory()->create([
+        'status' => 'done',
+        'handled_at' => now(),
+        'handled_by' => $this->user->uuid,
+    ]);
+
+    Livewire::test(AduanMasukForm::class, ['aduan' => $aduan])
+        ->set('status', 'pending')
+        ->set('note', 'Salah menandai selesai.')
+        ->call('updateStatus')
+        ->assertHasNoErrors();
+
+    $fresh = $aduan->fresh();
+    $history = $fresh->statusHistories()->first();
+
+    expect($fresh->status)->toBe('pending')
+        ->and($fresh->handled_at)->toBeNull()
+        ->and($fresh->handled_by)->toBeNull()
+        ->and($history->from_status)->toBe('done')
+        ->and($history->to_status)->toBe('pending')
+        ->and($history->note)->toBe('Salah menandai selesai.');
+});
+
+it('menampilkan nama petugas pada riwayat di halaman edit', function () {
+    Permission::create(['name' => 'aduan.update']);
+    $this->user->givePermissionTo('aduan.update');
+
+    $aduan = Aduan::factory()->create(['status' => 'pending']);
+    $aduan->transitionTo('processed', actor: $this->user);
+
+    Livewire::test(AduanMasukForm::class, ['aduan' => $aduan->fresh()])
+        ->assertSee('Riwayat Status')
+        ->assertSee($this->user->name)
+        ->assertSee('Diproses');
+});
+
 it('menampilkan tombol cepat aduan hanya untuk transisi maju', function () {
     Permission::create(['name' => 'aduan.update']);
     $this->user->givePermissionTo('aduan.update');
@@ -226,7 +304,8 @@ it('aksi cepat memproses aduan pending', function () {
 
     expect($aduan->fresh()->status)->toBe('processed')
         ->and($aduan->fresh()->handled_at)->not->toBeNull()
-        ->and($aduan->fresh()->handled_by)->toBe($this->user->uuid);
+        ->and($aduan->fresh()->handled_by)->toBe($this->user->uuid)
+        ->and($aduan->fresh()->statusHistories()->count())->toBe(1);
 });
 
 it('aksi cepat menyelesaikan aduan yang sedang diproses', function () {

@@ -1,0 +1,61 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('frasasti_aduan_status_histories', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->uuid('aduan_id');
+            $table->string('from_status')->nullable();
+            $table->string('to_status');
+            $table->text('note')->nullable();
+            $table->uuid('actor_uuid')->nullable();
+            $table->string('actor_name')->nullable();
+            $table->timestamp('created_at')->nullable();
+
+            $table->foreign('aduan_id')
+                ->references('id')
+                ->on('frasasti_aduans')
+                ->cascadeOnDelete();
+
+            $table->foreign('actor_uuid')
+                ->references('uuid')
+                ->on('users')
+                ->nullOnDelete();
+
+            $table->index(['aduan_id', 'created_at']);
+        });
+
+        // Aduan yang sudah ditangani sebelum tabel ini ada: simpan status akhirnya
+        // sebagai satu baris awal agar riwayat tidak tampak kosong.
+        DB::table('frasasti_aduans as a')
+            ->leftJoin('users as u', 'u.uuid', '=', 'a.handled_by')
+            ->whereNotNull('a.handled_at')
+            ->select('a.id', 'a.status', 'a.handled_by', 'a.handled_at', 'u.name')
+            ->orderBy('a.id')
+            ->each(function ($aduan): void {
+                DB::table('frasasti_aduan_status_histories')->insert([
+                    'id' => (string) Str::uuid(),
+                    'aduan_id' => $aduan->id,
+                    'from_status' => null,
+                    'to_status' => $aduan->status,
+                    'note' => null,
+                    'actor_uuid' => $aduan->handled_by,
+                    'actor_name' => $aduan->name,
+                    'created_at' => $aduan->handled_at,
+                ]);
+            });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('frasasti_aduan_status_histories');
+    }
+};

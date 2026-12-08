@@ -96,11 +96,7 @@ final class AduanContextProvider implements ContextActions, ContextProvider
             abort(403, __('Transisi status tidak diizinkan.'));
         }
 
-        $aduan->update([
-            'status' => $status,
-            'handled_at' => now(),
-            'handled_by' => auth()->user()->uuid,
-        ]);
+        $aduan->transitionTo($status, actor: auth()->user());
 
         return $this->resolve($id);
     }
