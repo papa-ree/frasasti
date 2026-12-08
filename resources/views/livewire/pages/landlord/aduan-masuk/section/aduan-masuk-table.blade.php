@@ -32,25 +32,12 @@
             ],
         ]"
         :searchable="['ref_code']"
+        :filterOptions="[
+            ['key' => 'aduan_category_id', 'label' => __('Kategori'), 'options' => $categoryOptions],
+            ['key' => 'status', 'label' => __('Status'), 'options' => $statusOptions],
+        ]"
+        searchPlaceholder="{{ __('Cari kode referensi...') }}"
         sortField="created_at"
         sortDirection="desc"
-        :perPage="20">
-
-        {{-- Filter status memakai mekanisme activeFilters milik data-table --}}
-        <x-slot name="filters">
-            <div>
-                <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1.5">
-                    {{ __('Status') }}
-                </label>
-                <select wire:model.live="activeFilters.status"
-                    class="block w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 text-sm focus:border-indigo-500 focus:ring-indigo-500">
-                    <option value="">{{ __('Semua Status') }}</option>
-                    <option value="pending">{{ __('Menunggu') }}</option>
-                    <option value="processed">{{ __('Diproses') }}</option>
-                    <option value="done">{{ __('Selesai') }}</option>
-                </select>
-            </div>
-        </x-slot>
-
-    </livewire:core-shared-components::data-table>
+        :perPage="20" />
 </div>

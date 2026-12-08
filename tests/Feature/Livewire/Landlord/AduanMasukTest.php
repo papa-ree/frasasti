@@ -4,7 +4,9 @@ use App\Models\User;
 use Bale\Frasasti\FrasastiServiceProvider;
 use Bale\Frasasti\Livewire\Pages\Landlord\AduanMasuk\Form as AduanMasukForm;
 use Bale\Frasasti\Livewire\Pages\Landlord\AduanMasuk\Index as AduanMasukIndex;
+use Bale\Frasasti\Livewire\Pages\Landlord\AduanMasuk\Section\AduanMasukTable;
 use Bale\Frasasti\Models\Aduan;
+use Bale\Frasasti\Models\AduanCategory;
 use Bale\Frasasti\Samvada\AduanContextProvider;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
@@ -177,6 +179,19 @@ it('menampilkan hanya aduan pending saat filter pending aktif', function () {
         ->assertSee($pending->ref_code)
         ->assertSee('Menunggu')
         ->assertDontSee($done->ref_code);
+});
+
+it('menampilkan filter kategori dan status pada tabel aduan', function () {
+    Permission::create(['name' => 'aduan.read']);
+    $this->user->givePermissionTo('aduan.read');
+
+    AduanCategory::factory()->create(['name' => 'Jaringan']);
+    Aduan::factory()->create(['status' => 'pending']);
+
+    Livewire::test(AduanMasukTable::class)
+        ->assertSee('Filter')
+        ->assertSee('Jaringan')
+        ->assertSee('Menunggu');
 });
 
 it('menolak edit aduan tanpa permission aduan.update', function () {
