@@ -3,7 +3,9 @@
 namespace Bale\Frasasti\Services;
 
 use Bale\Core\Support\Sanitize;
+use Bale\Core\Support\WebPushNotifier;
 use Bale\Frasasti\Models\Aduan;
+use Bale\Frasasti\Notifications\NewAduanWebPush;
 use Bale\Samvada\Services\ConversationService;
 use Illuminate\Support\Str;
 
@@ -45,6 +47,8 @@ class AduanService
         );
 
         $this->notifier->notify($aduan);
+
+        WebPushNotifier::toPermission('aduan.read', new NewAduanWebPush($aduan));
 
         return $aduan;
     }

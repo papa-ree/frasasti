@@ -1,13 +1,16 @@
 <?php
 
+use App\Models\User;
 use Bale\Frasasti\Models\Aduan;
 use Bale\Frasasti\Models\AduanCategory;
 use Bale\Frasasti\Models\NotificationDestination;
 use Bale\Frasasti\Notifications\NewAduanNotification;
+use Bale\Frasasti\Notifications\NewAduanWebPush;
 use Bale\Frasasti\Services\AduanService;
 use Bale\Samvada\Models\Conversation;
 use Bale\Wara\Models\WaraClient;
 use Illuminate\Support\Facades\Notification;
+use Spatie\Permission\Models\Permission;
 use Tests\Concerns\RefreshTestDatabaseSafely;
 
 uses(RefreshTestDatabaseSafely::class);
@@ -307,4 +310,24 @@ it('tidak mengirim notifikasi saat dinonaktifkan atau tidak ada tujuan aktif', f
     ]);
 
     Notification::assertNothingSent();
+});
+
+it('mengirim web push aduan baru ke pemegang permission aduan.read', function () {
+    Notification::fake();
+
+    $user = User::factory()->create();
+    Permission::findOrCreate('aduan.read');
+    $user->givePermissionTo('aduan.read');
+
+    $aduan = $this->service->store([
+        'nama_lengkap' => 'Budi Santoso',
+        'nip' => '123456781234567890',
+        'wa_number' => '081234567890',
+        'aduan_category_id' => $this->category->id,
+        'deskripsi' => 'Keluhan layanan TIK',
+    ]);
+
+    Notification::assertSentTo($user, NewAduanWebPush::class, function (NewAduanWebPush $notification) use ($aduan) {
+        return $notification->aduan->is($aduan);
+    });
 });
