@@ -4,12 +4,13 @@ namespace Bale\Frasasti\Samvada;
 
 use Bale\Frasasti\Models\Aduan;
 use Bale\Samvada\Contracts\ContextActions;
+use Bale\Samvada\Contracts\ContextBadges;
 use Bale\Samvada\Contracts\ContextProvider;
 use Bale\Samvada\Support\ContactContext;
 use Bale\Samvada\Support\Waktu;
 use Illuminate\Support\Facades\Route;
 
-final class AduanContextProvider implements ContextActions, ContextProvider
+final class AduanContextProvider implements ContextActions, ContextBadges, ContextProvider
 {
     public function type(): string
     {
@@ -44,6 +45,22 @@ final class AduanContextProvider implements ContextActions, ContextProvider
             ],
             actions: $this->actions($aduan),
         );
+    }
+
+    /** @return array<string, list<array{class: string, label: string}>> */
+    public function badges(array $ids): array
+    {
+        return Aduan::query()
+            ->whereIn('id', $ids)
+            ->where('status', '!=', 'done')
+            ->get(['id', 'status'])
+            ->mapWithKeys(fn (Aduan $aduan): array => [
+                (string) $aduan->getKey() => [[
+                    'class' => 'bg-slate-400 border border-teal-500 dark:bg-slate-500 dark:border-teal-400',
+                    'label' => __('Aduan').' — '.$aduan->status_label,
+                ]],
+            ])
+            ->all();
     }
 
     /** @return array<int, array{label: string, url?: string, action?: string}> */
