@@ -59,6 +59,7 @@ class Index extends Component
         $key = 'frasasti-aduan:'.request()->ip();
 
         if (RateLimiter::tooManyAttempts($key, (int) config('frasasti.aduan.max_attempts', 5))) {
+            $this->resetErrorBag();
             $this->addError('nama_lengkap', __('Terlalu banyak percobaan, silakan coba lagi dalam :seconds detik.', [
                 'seconds' => RateLimiter::availableIn($key),
             ]));

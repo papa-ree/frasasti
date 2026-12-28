@@ -32,6 +32,7 @@ class Tracking extends Component
         $key = 'frasasti-tracking:'.request()->ip();
 
         if (RateLimiter::tooManyAttempts($key, (int) config('frasasti.aduan.max_attempts', 5))) {
+            $this->resetErrorBag();
             $this->addError('whatsapp', __('Terlalu banyak percobaan, silakan coba lagi dalam :seconds detik.', [
                 'seconds' => RateLimiter::availableIn($key),
             ]));

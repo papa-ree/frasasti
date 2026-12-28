@@ -74,6 +74,20 @@ it('menolak nomor WhatsApp yang tidak cocok', function () {
     expect(session('frasasti.tracking_ref_code'))->toBeNull();
 });
 
+it('menampilkan pesan pembatasan, bukan pesan percobaan sebelumnya', function () {
+    $aduan = trackingAduan();
+    config()->set('frasasti.aduan.max_attempts', 2);
+
+    $component = Livewire::test(Tracking::class, ['ref_code' => $aduan->ref_code])->set('whatsapp', '081299999999');
+    $component->call('verify')->call('verify')->assertSee('tidak cocok');
+
+    $component->set('whatsapp', $aduan->wa_number)->call('verify')
+        ->assertSee('Terlalu banyak percobaan')
+        ->assertDontSee('tidak cocok');
+
+    expect(session('frasasti.tracking_ref_code'))->toBeNull();
+});
+
 it('session yang terverifikasi menampilkan balasan publik saja', function () {
     $aduan = trackingAduan();
     $conversation = trackingConversation($aduan);
