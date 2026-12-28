@@ -51,7 +51,7 @@
     <td class="px-4 py-3.5 whitespace-nowrap w-px">
         <livewire:core.shared-components.item-actions
             :editUrl="route('frasasti.aduan-masuk.edit', $record->id)"
-            :deleteId="$record->id"
+            :deleteId="auth()->user()->can('aduan.update') ? $record->id : null"
             :navigate="true"
             confirmMessage="{{ __('Yakin ingin menghapus aduan ini?') }}"
             wire:key="item-actions-{{ $record->id }}" />

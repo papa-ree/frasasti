@@ -6,6 +6,7 @@ use Bale\Frasasti\Models\Aduan;
 use Bale\Samvada\Enums\MessageVisibility;
 use Bale\Samvada\Models\Conversation;
 use Bale\Samvada\Services\ConversationService;
+use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -28,6 +29,18 @@ class Tracking extends Component
 
     public function verify(): void
     {
+        $key = 'frasasti-tracking:'.request()->ip();
+
+        if (RateLimiter::tooManyAttempts($key, (int) config('frasasti.aduan.max_attempts', 5))) {
+            $this->addError('whatsapp', __('Terlalu banyak percobaan, silakan coba lagi dalam :seconds detik.', [
+                'seconds' => RateLimiter::availableIn($key),
+            ]));
+
+            return;
+        }
+
+        RateLimiter::hit($key, (int) config('frasasti.aduan.decay_seconds', 60));
+
         $this->validate([
             'whatsapp' => ['required', 'string', 'max:30'],
         ], [

@@ -139,3 +139,18 @@ it('tidak menggandakan seed conversation untuk aduan yang sama', function () {
         ->and($bodies->filter(fn ($body) => $body === 'Pertama.')->count())->toBe(1)
         ->and($bodies->filter(fn ($body) => $body === 'Kedua.')->count())->toBe(0);
 });
+
+it('membatasi percobaan verifikasi nomor', function () {
+    $aduan = trackingAduan();
+    $page = Livewire::test(Tracking::class, ['ref_code' => $aduan->ref_code]);
+
+    foreach (range(1, 5) as $i) {
+        $page->set('whatsapp', '08129999999'.$i)->call('verify');
+    }
+
+    $page->set('whatsapp', '081234567890')->call('verify')->assertHasErrors('whatsapp');
+    expect(session('frasasti.tracking_ref_code'))->toBeNull();
+
+    $this->travel(61)->seconds();
+    $page->call('verify')->assertHasNoErrors();
+});

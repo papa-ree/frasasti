@@ -2,6 +2,7 @@
     <livewire:core-shared-components::data-table
         model="Bale\Frasasti\Models\Aduan"
         rowView="frasasti::livewire.pages.landlord.aduan-masuk.section.aduan-masuk-row"
+        deletePermission="aduan.update"
         :with="['category']"
         :columns="[
             [
