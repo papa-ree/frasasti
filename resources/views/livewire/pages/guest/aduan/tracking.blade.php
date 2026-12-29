@@ -42,8 +42,9 @@
                     <span class="flex size-12 items-center justify-center rounded-full bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400">
                         <x-lucide-message-circle class="size-6" />
                     </span>
-                    <p class="mt-3 text-sm font-medium text-gray-700 dark:text-gray-300">Belum ada balasan.</p>
-                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Petugas belum memberi balasan untuk aduan ini.</p>
+                    <p class="mt-3 text-sm font-medium text-gray-700 dark:text-gray-300">Kirim kode referensi dulu</p>
+                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Untuk memastikan nomor ini milik Anda, kirim kode referensi dari nomor tersebut. Setelah terkirim, muat ulang halaman ini.</p>
+                    <x-core::button link-reload :href="$this->confirmationLink" target="_blank" label="{{ __('Kirim lewat WhatsApp') }}" class="mt-4" />
                 </div>
             @endforelse
         </div>

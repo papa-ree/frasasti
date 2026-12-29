@@ -42,6 +42,15 @@ function trackingConversation(Aduan $aduan): Conversation
     );
 }
 
+function trackingMessage(Conversation $conversation, string $body, MessageDirection $direction = MessageDirection::In): Message
+{
+    return $conversation->messages()->create([
+        'direction' => $direction,
+        'visibility' => MessageVisibility::Reply,
+        'body' => $body,
+    ]);
+}
+
 it('halaman pelacakan bisa dibuka tanpa login', function () {
     $aduan = trackingAduan();
 
@@ -91,6 +100,7 @@ it('menampilkan pesan pembatasan, bukan pesan percobaan sebelumnya', function ()
 it('session yang terverifikasi menampilkan balasan publik saja', function () {
     $aduan = trackingAduan();
     $conversation = trackingConversation($aduan);
+    trackingMessage($conversation, '*Kode Ref*: '.$aduan->ref_code);
 
     $conversation->messages()->create([
         'direction' => MessageDirection::Out,
@@ -110,6 +120,37 @@ it('session yang terverifikasi menampilkan balasan publik saja', function () {
         ->assertDontSee('Catatan petugas');
 
     expect(session('frasasti.tracking_ref_code'))->toBe($aduan->ref_code);
+});
+
+it('tidak membuka percakapan sebelum pemilik nomor mengirim kode referensi', function () {
+    $aduan = trackingAduan();
+    $conversation = trackingConversation($aduan);
+    trackingMessage($conversation, 'Pesan pribadi pemilik nomor');
+    trackingMessage($conversation, 'Balasan petugas '.$aduan->ref_code, MessageDirection::Out);
+
+    Livewire::test(Tracking::class, ['ref_code' => $aduan->ref_code])
+        ->set('whatsapp', '081234567890')
+        ->call('verify')
+        ->assertHasNoErrors()
+        ->assertDontSee('Pesan pribadi pemilik nomor')
+        ->assertDontSee('Balasan petugas')
+        ->assertSee('Kirim kode referensi');
+});
+
+it('tidak menampilkan pesan dari sebelum aduan dibuat', function () {
+    $conversation = app(ConversationService::class)->forPhone('081234567890');
+    trackingMessage($conversation, 'Percakapan lama');
+
+    $this->travel(1)->hours();
+    $aduan = trackingAduan();
+    trackingConversation($aduan);
+    trackingMessage($conversation, 'Kode '.$aduan->ref_code);
+
+    Livewire::test(Tracking::class, ['ref_code' => $aduan->ref_code])
+        ->set('whatsapp', '081234567890')
+        ->call('verify')
+        ->assertSee('Kode '.$aduan->ref_code)
+        ->assertDontSee('Percakapan lama');
 });
 
 it('halaman pelacakan bersifat read-only', function () {
